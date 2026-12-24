@@ -1,0 +1,565 @@
+//@version=5
+// ═══════════════════════════════════════════════════════════════════════════════
+// SESSION MAP + GLOBEX TRAP DETECTOR
+// NQ/MNQ Tuned — Asia / London / Globex / Pre-Market / NY / After Hours
+// ═══════════════════════════════════════════════════════════════════════════════
+indicator("Session Map + Globex Trap — NQ", overlay=true, max_bars_back=1000, max_lines_count=500, max_labels_count=300, max_boxes_count=500)
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// INPUTS
+// ═══════════════════════════════════════════════════════════════════════════════
+grp_g  = "═══ GLOBEX TRAP ═══"
+grp_pd = "═══ PRIOR DAY LEVELS ═══"
+grp_as = "═══ ASIA SESSION ═══"
+grp_lo = "═══ LONDON SESSION ═══"
+grp_pm = "═══ PRE-MARKET ═══"
+grp_ny = "═══ NY SESSIONS ═══"
+grp_ah = "═══ AFTER HOURS ═══"
+grp_gl = "═══ GLOBEX RANGE ═══"
+grp_st = "═══ STYLE ═══"
+
+showGlobexTrap  = input.bool(true,  title="Show Globex Trap Signals", group=grp_g)
+showTrapLabel   = input.bool(true,  title="Show Trap Label",          group=grp_g)
+trapBullColor   = input.color(color.new(#00E5FF, 0), title="Bull Trap Color", group=grp_g)
+trapBearColor   = input.color(color.new(#FF1744, 0), title="Bear Trap Color", group=grp_g)
+
+showPriorDay  = input.bool(true,  title="Show Prior Day High/Low", group=grp_pd)
+pdHighColor   = input.color(color.new(#FFD700, 20), title="PDH Color", group=grp_pd, inline="pd")
+pdLowColor    = input.color(color.new(#FFD700, 20), title="PDL Color", group=grp_pd, inline="pd")
+pdLineStyle   = input.string(line.style_dashed, title="Line Style", options=[line.style_solid, line.style_dashed, line.style_dotted], group=grp_pd)
+pdLineWidth   = input.int(1, title="Line Width", minval=1, maxval=4, group=grp_pd)
+
+showAsia        = input.bool(true,  title="Show Asia High/Low",  group=grp_as)
+asiaHighColor   = input.color(color.new(#B39DDB, 20), title="Asia High Color", group=grp_as)
+asiaLowColor    = input.color(color.new(#B39DDB, 20), title="Asia Low Color",  group=grp_as)
+asiaLineStyle   = input.string(line.style_dashed, title="Line Style", options=[line.style_solid, line.style_dashed, line.style_dotted], group=grp_as)
+asiaLineWidth   = input.int(1, title="Line Width", minval=1, maxval=4, group=grp_as)
+showAsiaBox     = input.bool(true,  title="Show Asia Range Box",  group=grp_as)
+asiaBoxColor    = input.color(color.new(#B39DDB, 88), title="Asia Box Color",  group=grp_as)
+showLondonSweep = input.bool(true,  title="Flag London Sweep of Asia Levels", group=grp_as)
+
+showLondon    = input.bool(true,  title="Show London High/Low", group=grp_lo)
+lonHighColor  = input.color(color.new(#80CBC4, 20), title="London High Color", group=grp_lo)
+lonLowColor   = input.color(color.new(#80CBC4, 20), title="London Low Color",  group=grp_lo)
+lonLineStyle  = input.string(line.style_dashed, title="Line Style", options=[line.style_solid, line.style_dashed, line.style_dotted], group=grp_lo)
+lonLineWidth  = input.int(1, title="Line Width", minval=1, maxval=4, group=grp_lo)
+showLondonBox = input.bool(true,  title="Show London Range Box", group=grp_lo)
+lonBoxColor   = input.color(color.new(#80CBC4, 88), title="London Box Color",  group=grp_lo)
+
+showPreMkt  = input.bool(true,  title="Show Pre-Market High/Low", group=grp_pm)
+pmHighColor = input.color(color.new(#FFA726, 20), title="Pre-Market High Color", group=grp_pm)
+pmLowColor  = input.color(color.new(#FFA726, 20), title="Pre-Market Low Color",  group=grp_pm)
+pmLineStyle = input.string(line.style_dashed, title="Line Style", options=[line.style_solid, line.style_dashed, line.style_dotted], group=grp_pm)
+pmLineWidth = input.int(1, title="Line Width", minval=1, maxval=4, group=grp_pm)
+showPMBox   = input.bool(false, title="Show Pre-Market Range Box", group=grp_pm)
+pmBoxColor  = input.color(color.new(#FFA726, 88), title="Pre-Market Box Color",  group=grp_pm)
+
+showNYOpen    = input.bool(true,  title="Show NY Open High/Low (09:30–11:30)", group=grp_ny)
+nyoHighColor  = input.color(color.new(#66BB6A, 20), title="NY Open High Color", group=grp_ny)
+nyoLowColor   = input.color(color.new(#66BB6A, 20), title="NY Open Low Color",  group=grp_ny)
+showNYOpenBox = input.bool(true,  title="Show NY Open Range Box", group=grp_ny)
+nyoBoxColor   = input.color(color.new(#66BB6A, 86), title="NY Open Box Color",  group=grp_ny)
+
+showNYLunch  = input.bool(true, title="Show NY Lunch High/Low (11:30–13:00)", group=grp_ny)
+nylHighColor = input.color(color.new(#BDBDBD, 80), title="Lunch High Color", group=grp_ny)
+nylLowColor  = input.color(color.new(#BDBDBD, 80), title="Lunch Low Color",  group=grp_ny)
+
+showNYAfternoon = input.bool(true,  title="Show NY Afternoon High/Low (13:00–16:00)", group=grp_ny)
+nyaHighColor    = input.color(color.new(#42A5F5, 20), title="NY Afternoon High Color", group=grp_ny)
+nyaLowColor     = input.color(color.new(#42A5F5, 20), title="NY Afternoon Low Color",  group=grp_ny)
+showNYAftBox    = input.bool(true, title="Show NY Afternoon Range Box", group=grp_ny)
+nyaBoxColor     = input.color(color.new(#42A5F5, 86), title="NY Afternoon Box Color",  group=grp_ny)
+nyLineStyle     = input.string(line.style_dashed, title="NY Line Style", options=[line.style_solid, line.style_dashed, line.style_dotted], group=grp_ny)
+nyLineWidth     = input.int(1, title="NY Line Width", minval=1, maxval=4, group=grp_ny)
+
+showAH      = input.bool(true,  title="Show After Hours High/Low (16:00–18:00)", group=grp_ah)
+ahHighColor = input.color(color.new(#EF9A9A, 88), title="AH High Color", group=grp_ah)
+ahLowColor  = input.color(color.new(#EF9A9A, 88), title="AH Low Color",  group=grp_ah)
+ahLineStyle = input.string(line.style_dotted, title="Line Style", options=[line.style_solid, line.style_dashed, line.style_dotted], group=grp_ah)
+ahLineWidth = input.int(1, title="Line Width", minval=1, maxval=4, group=grp_ah)
+
+showGlobexRange = input.bool(true,  title="Show Full Globex Range Box", group=grp_gl)
+globexBoxColor  = input.color(color.new(#546E7A, 86), title="Globex Box Color", group=grp_gl)
+showGlobexHL    = input.bool(true,  title="Show Globex High/Low Lines", group=grp_gl)
+globexHighColor = input.color(color.new(#546E7A, 10), title="Globex High Color", group=grp_gl)
+globexLowColor  = input.color(color.new(#546E7A, 10), title="Globex Low Color",  group=grp_gl)
+
+lineExtendBars  = input.int(80, title="Extend Lines (bars past session end)", minval=10, maxval=500, group=grp_st)
+boxBorderWidth  = input.int(2, title="Box Border Width", minval=1, maxval=4, group=grp_st)
+showBoxBorder   = input.bool(true, title="Show Box Outlines", group=grp_st,
+  tooltip="Toggle all session box borders on or off at once.")
+showSessionBg  = input.bool(false, title="Show Session Background Shading", group=grp_st)
+bgAsiaColor    = input.color(color.new(#B39DDB, 93), title="Asia BG",      group=grp_st, inline="bg1")
+bgLondonColor  = input.color(color.new(#80CBC4, 93), title="London BG",    group=grp_st, inline="bg1")
+bgPreMktColor  = input.color(color.new(#FFA726, 93), title="Pre-Mkt BG",   group=grp_st, inline="bg2")
+bgNYOpenColor  = input.color(color.new(#66BB6A, 92), title="NY Open BG",   group=grp_st, inline="bg2")
+bgNYLunchColor = input.color(color.new(#BDBDBD, 94), title="Lunch BG",     group=grp_st, inline="bg3")
+bgNYAftColor   = input.color(color.new(#42A5F5, 92), title="NY Aft BG",    group=grp_st, inline="bg3")
+bgAHColor      = input.color(color.new(#EF9A9A, 93), title="After Hrs BG", group=grp_st, inline="bg4")
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SESSION TIME LOGIC
+// ═══════════════════════════════════════════════════════════════════════════════
+h  = hour(time,   "America/New_York")
+m  = minute(time, "America/New_York")
+hm = h * 100 + m
+
+inAsia        = (hm >= 1800 and hm < 2300) or (hm >= 2300 or hm < 300)  // 18:00–03:00 covers gap
+inGlobexNight = (hm >= 2300 or hm < 300)  // now covered by Asia
+inLondon      = (hm >= 300  and hm < 800)
+inPreMkt      = (hm >= 800  and hm < 930)
+inNYOpen      = (hm >= 930  and hm < 1130)
+inNYLunch     = (hm >= 1130 and hm < 1300)
+inNYAft       = (hm >= 1300 and hm < 1600)
+inAH          = (hm >= 1600 and hm < 1800)
+inGlobexFull  = inAsia or inLondon or inPreMkt  // Asia now covers overnight gap
+
+isAsiaStart   = inAsia    and not inAsia[1]
+isLondonStart = inLondon  and not inLondon[1]
+isPreMktStart = inPreMkt  and not inPreMkt[1]
+isNYOStart    = inNYOpen  and not inNYOpen[1]
+isNYLStart    = inNYLunch and not inNYLunch[1]
+isNYAStart    = inNYAft   and not inNYAft[1]
+isAHStart     = inAH      and not inAH[1]
+isGlobexStart = inAsia    and not inAsia[1]
+
+isNYAEnd = not inNYAft and inNYAft[1]
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// TRACKING VARIABLES
+// ═══════════════════════════════════════════════════════════════════════════════
+var float asiaHigh    = na
+var float asiaLow     = na
+var int   asiaStartBar = na
+var float lonHigh     = na
+var float lonLow      = na
+var int   lonStartBar  = na
+var float pmHigh      = na
+var float pmLow       = na
+var int   pmStartBar   = na
+var float nyoHigh     = na
+var float nyoLow      = na
+var int   nyoStartBar  = na
+var float nylHigh     = na
+var float nylLow      = na
+var int   nylStartBar  = na
+var float nyaHigh     = na
+var float nyaLow      = na
+var int   nyaStartBar  = na
+var float ahHigh      = na
+var float ahLow       = na
+var int   ahStartBar   = na
+var float globHigh    = na
+var float globLow     = na
+var int   globStartBar = na
+
+var float pdHigh      = na
+var float pdLow       = na
+var float pdHighFinal = na
+var float pdLowFinal  = na
+var float dayHigh     = na
+var float dayLow      = na
+
+// Live box objects — one per session, updated every bar while session is active
+var box liveAsiaBox = na
+var box liveLonBox  = na
+var box livePmBox   = na
+var box liveNyoBox  = na
+var box liveNylBox  = na
+var box liveNyaBox  = na
+var box liveAhBox   = na
+
+// Live labels — high at top-left, low at bottom-right, updated every bar
+var label liveAsiaHLbl = na
+var label liveAsiaLLbl = na
+var label liveLonHLbl  = na
+var label liveLonLLbl  = na
+var label livePmHLbl   = na
+var label livePmLLbl   = na
+var label liveNyoHLbl  = na
+var label liveNyoLLbl  = na
+var label liveNylHLbl  = na
+var label liveNylLLbl  = na
+var label liveNyaHLbl  = na
+var label liveNyaLLbl  = na
+var label liveAhHLbl   = na
+var label liveAhLLbl   = na
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// BUILD SESSION H/L
+// ═══════════════════════════════════════════════════════════════════════════════
+if isNYAEnd
+    pdHighFinal := dayHigh
+    pdLowFinal  := dayLow
+    dayHigh     := na
+    dayLow      := na
+
+if inNYOpen or inNYLunch or inNYAft
+    dayHigh := na(dayHigh) ? high : math.max(dayHigh, high)
+    dayLow  := na(dayLow)  ? low  : math.min(dayLow,  low)
+
+pdHigh := pdHighFinal
+pdLow  := pdLowFinal
+
+if isAsiaStart
+    asiaHigh     := high
+    asiaLow      := low
+    asiaStartBar := bar_index
+    // Create live box at session open
+    if showAsiaBox
+        liveAsiaBox := box.new(bar_index, high, bar_index, low,
+          bgcolor=color.new(#B39DDB, 88), border_color=showBoxBorder ? color.new(#B39DDB, 0) : color.new(#B39DDB, 100),
+          border_width=boxBorderWidth)
+else if inAsia
+    asiaHigh := math.max(asiaHigh, high)
+    asiaLow  := math.min(asiaLow,  low)
+    // Update live box every bar
+    if showAsiaBox and not na(liveAsiaBox)
+        box.set_top(liveAsiaBox,   asiaHigh)
+        box.set_bottom(liveAsiaBox, asiaLow)
+        box.set_right(liveAsiaBox,  bar_index + 1)
+
+if isLondonStart
+    lonHigh     := high
+    lonLow      := low
+    lonStartBar := bar_index
+    if showLondonBox
+        liveLonBox := box.new(bar_index, high, bar_index, low,
+          bgcolor=color.new(#80CBC4, 88), border_color=showBoxBorder ? color.new(#80CBC4, 0) : color.new(#80CBC4, 100),
+          border_width=boxBorderWidth)
+else if inLondon
+    lonHigh := math.max(lonHigh, high)
+    lonLow  := math.min(lonLow,  low)
+    if showLondonBox and not na(liveLonBox)
+        box.set_top(liveLonBox,    lonHigh)
+        box.set_bottom(liveLonBox, lonLow)
+        box.set_right(liveLonBox,  bar_index + 1)
+
+if isPreMktStart
+    pmHigh     := high
+    pmLow      := low
+    pmStartBar := bar_index
+    if showPMBox
+        livePmBox := box.new(bar_index, high, bar_index, low,
+          bgcolor=color.new(#FFA726, 88), border_color=showBoxBorder ? color.new(#FFA726, 0) : color.new(#FFA726, 100),
+          border_width=boxBorderWidth)
+else if inPreMkt
+    pmHigh := math.max(pmHigh, high)
+    pmLow  := math.min(pmLow,  low)
+    if showPMBox and not na(livePmBox)
+        box.set_top(livePmBox,    pmHigh)
+        box.set_bottom(livePmBox, pmLow)
+        box.set_right(livePmBox,  bar_index + 1)
+
+if isNYOStart
+    nyoHigh     := high
+    nyoLow      := low
+    nyoStartBar := bar_index
+    if showNYOpenBox
+        liveNyoBox := box.new(bar_index, high, bar_index, low,
+          bgcolor=color.new(#66BB6A, 86), border_color=showBoxBorder ? color.new(#66BB6A, 0) : color.new(#66BB6A, 100),
+          border_width=boxBorderWidth)
+else if inNYOpen
+    nyoHigh := math.max(nyoHigh, high)
+    nyoLow  := math.min(nyoLow,  low)
+    if showNYOpenBox and not na(liveNyoBox)
+        box.set_top(liveNyoBox,    nyoHigh)
+        box.set_bottom(liveNyoBox, nyoLow)
+        box.set_right(liveNyoBox,  bar_index + 1)
+
+if isNYLStart
+    nylHigh     := high
+    nylLow      := low
+    nylStartBar := bar_index
+    if showNYLunch
+        liveNylBox := box.new(bar_index, high, bar_index, low,
+          bgcolor=color.new(#BDBDBD, 88), border_color=showBoxBorder ? color.new(#BDBDBD, 0) : color.new(#BDBDBD, 100),
+          border_width=boxBorderWidth)
+else if inNYLunch
+    nylHigh := math.max(nylHigh, high)
+    nylLow  := math.min(nylLow,  low)
+    if showNYLunch and not na(liveNylBox)
+        box.set_top(liveNylBox,    nylHigh)
+        box.set_bottom(liveNylBox, nylLow)
+        box.set_right(liveNylBox,  bar_index + 1)
+
+if isNYAStart
+    nyaHigh     := high
+    nyaLow      := low
+    nyaStartBar := bar_index
+    if showNYAftBox
+        liveNyaBox := box.new(bar_index, high, bar_index, low,
+          bgcolor=color.new(#42A5F5, 86), border_color=showBoxBorder ? color.new(#42A5F5, 0) : color.new(#42A5F5, 100),
+          border_width=boxBorderWidth)
+else if inNYAft
+    nyaHigh := math.max(nyaHigh, high)
+    nyaLow  := math.min(nyaLow,  low)
+    if showNYAftBox and not na(liveNyaBox)
+        box.set_top(liveNyaBox,    nyaHigh)
+        box.set_bottom(liveNyaBox, nyaLow)
+        box.set_right(liveNyaBox,  bar_index + 1)
+
+if isAHStart
+    ahHigh     := high
+    ahLow      := low
+    ahStartBar := bar_index
+    if showAH
+        liveAhBox := box.new(bar_index, high, bar_index, low,
+          bgcolor=color.new(#EF9A9A, 88), border_color=showBoxBorder ? color.new(#EF9A9A, 0) : color.new(#EF9A9A, 100),
+          border_width=boxBorderWidth)
+else if inAH
+    ahHigh := math.max(ahHigh, high)
+    ahLow  := math.min(ahLow,  low)
+    if showAH and not na(liveAhBox)
+        box.set_top(liveAhBox,    ahHigh)
+        box.set_bottom(liveAhBox, ahLow)
+        box.set_right(liveAhBox,  bar_index + 1)
+
+if isGlobexStart
+    globHigh     := high
+    globLow      := low
+    globStartBar := bar_index
+else if inGlobexFull
+    globHigh := math.max(globHigh, high)
+    globLow  := math.min(globLow,  low)
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LIVE LABEL UPDATES — runs every bar while session is active
+// Creates labels on session start, updates price and position every bar
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// Live labels for Asia
+if showAsia
+    if isAsiaStart
+        liveAsiaHLbl := label.new(asiaStartBar, asiaHigh, "Asia H\n" + str.tostring(asiaHigh, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_lower_right,
+          color=color.new(asiaHighColor, 20), textcolor=color.white, size=size.tiny)
+        liveAsiaLLbl := label.new(bar_index, asiaLow, "Asia L\n" + str.tostring(asiaLow, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_upper_left,
+          color=color.new(asiaLowColor, 20), textcolor=color.white, size=size.tiny)
+    else if inAsia
+        if not na(liveAsiaHLbl)
+            label.set_y(liveAsiaHLbl, asiaHigh)
+            label.set_text(liveAsiaHLbl, "Asia H\n" + str.tostring(asiaHigh, "#.##"))
+        if not na(liveAsiaLLbl)
+            label.set_x(liveAsiaLLbl, bar_index)
+            label.set_y(liveAsiaLLbl, asiaLow)
+            label.set_text(liveAsiaLLbl, "Asia L\n" + str.tostring(asiaLow, "#.##"))
+// Live labels for London
+if showLondon
+    if isLondonStart
+        liveLonHLbl := label.new(lonStartBar, lonHigh, "London H\n" + str.tostring(lonHigh, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_lower_right,
+          color=color.new(lonHighColor, 20), textcolor=color.white, size=size.tiny)
+        liveLonLLbl := label.new(bar_index, lonLow, "London L\n" + str.tostring(lonLow, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_upper_left,
+          color=color.new(lonLowColor, 20), textcolor=color.white, size=size.tiny)
+    else if inLondon
+        if not na(liveLonHLbl)
+            label.set_y(liveLonHLbl, lonHigh)
+            label.set_text(liveLonHLbl, "London H\n" + str.tostring(lonHigh, "#.##"))
+        if not na(liveLonLLbl)
+            label.set_x(liveLonLLbl, bar_index)
+            label.set_y(liveLonLLbl, lonLow)
+            label.set_text(liveLonLLbl, "London L\n" + str.tostring(lonLow, "#.##"))
+// Live labels for PM
+if showPreMkt
+    if isPreMktStart
+        livePmHLbl := label.new(pmStartBar, pmHigh, "PM H\n" + str.tostring(pmHigh, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_lower_right,
+          color=color.new(pmHighColor, 20), textcolor=color.white, size=size.tiny)
+        livePmLLbl := label.new(bar_index, pmLow, "PM L\n" + str.tostring(pmLow, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_upper_left,
+          color=color.new(pmLowColor, 20), textcolor=color.white, size=size.tiny)
+    else if inPreMkt
+        if not na(livePmHLbl)
+            label.set_y(livePmHLbl, pmHigh)
+            label.set_text(livePmHLbl, "PM H\n" + str.tostring(pmHigh, "#.##"))
+        if not na(livePmLLbl)
+            label.set_x(livePmLLbl, bar_index)
+            label.set_y(livePmLLbl, pmLow)
+            label.set_text(livePmLLbl, "PM L\n" + str.tostring(pmLow, "#.##"))
+// Live labels for NYO
+if showNYOpen
+    if isNYOStart
+        liveNyoHLbl := label.new(nyoStartBar, nyoHigh, "NYO H\n" + str.tostring(nyoHigh, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_lower_right,
+          color=color.new(nyoHighColor, 20), textcolor=color.white, size=size.tiny)
+        liveNyoLLbl := label.new(bar_index, nyoLow, "NYO L\n" + str.tostring(nyoLow, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_upper_left,
+          color=color.new(nyoLowColor, 20), textcolor=color.white, size=size.tiny)
+    else if inNYOpen
+        if not na(liveNyoHLbl)
+            label.set_y(liveNyoHLbl, nyoHigh)
+            label.set_text(liveNyoHLbl, "NYO H\n" + str.tostring(nyoHigh, "#.##"))
+        if not na(liveNyoLLbl)
+            label.set_x(liveNyoLLbl, bar_index)
+            label.set_y(liveNyoLLbl, nyoLow)
+            label.set_text(liveNyoLLbl, "NYO L\n" + str.tostring(nyoLow, "#.##"))
+// Live labels for Lunch
+if showNYLunch
+    if isNYLStart
+        liveNylHLbl := label.new(nylStartBar, nylHigh, "Lunch H\n" + str.tostring(nylHigh, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_lower_right,
+          color=color.new(nylHighColor, 20), textcolor=color.white, size=size.tiny)
+        liveNylLLbl := label.new(bar_index, nylLow, "Lunch L\n" + str.tostring(nylLow, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_upper_left,
+          color=color.new(nylLowColor, 20), textcolor=color.white, size=size.tiny)
+    else if inNYLunch
+        if not na(liveNylHLbl)
+            label.set_y(liveNylHLbl, nylHigh)
+            label.set_text(liveNylHLbl, "Lunch H\n" + str.tostring(nylHigh, "#.##"))
+        if not na(liveNylLLbl)
+            label.set_x(liveNylLLbl, bar_index)
+            label.set_y(liveNylLLbl, nylLow)
+            label.set_text(liveNylLLbl, "Lunch L\n" + str.tostring(nylLow, "#.##"))
+// Live labels for NYA
+if showNYAfternoon
+    if isNYAStart
+        liveNyaHLbl := label.new(nyaStartBar, nyaHigh, "NYA H\n" + str.tostring(nyaHigh, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_lower_right,
+          color=color.new(nyaHighColor, 20), textcolor=color.white, size=size.tiny)
+        liveNyaLLbl := label.new(bar_index, nyaLow, "NYA L\n" + str.tostring(nyaLow, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_upper_left,
+          color=color.new(nyaLowColor, 20), textcolor=color.white, size=size.tiny)
+    else if inNYAft
+        if not na(liveNyaHLbl)
+            label.set_y(liveNyaHLbl, nyaHigh)
+            label.set_text(liveNyaHLbl, "NYA H\n" + str.tostring(nyaHigh, "#.##"))
+        if not na(liveNyaLLbl)
+            label.set_x(liveNyaLLbl, bar_index)
+            label.set_y(liveNyaLLbl, nyaLow)
+            label.set_text(liveNyaLLbl, "NYA L\n" + str.tostring(nyaLow, "#.##"))
+// Live labels for AH
+if showAH
+    if isAHStart
+        liveAhHLbl := label.new(ahStartBar, ahHigh, "AH H\n" + str.tostring(ahHigh, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_lower_right,
+          color=color.new(ahHighColor, 20), textcolor=color.white, size=size.tiny)
+        liveAhLLbl := label.new(bar_index, ahLow, "AH L\n" + str.tostring(ahLow, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_upper_left,
+          color=color.new(ahLowColor, 20), textcolor=color.white, size=size.tiny)
+    else if inAH
+        if not na(liveAhHLbl)
+            label.set_y(liveAhHLbl, ahHigh)
+            label.set_text(liveAhHLbl, "AH H\n" + str.tostring(ahHigh, "#.##"))
+        if not na(liveAhLLbl)
+            label.set_x(liveAhLLbl, bar_index)
+            label.set_y(liveAhLLbl, ahLow)
+            label.set_text(liveAhLLbl, "AH L\n" + str.tostring(ahLow, "#.##"))
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// DRAW FUNCTIONS — boxes only, no H/L lines, labels at session end bar
+// ═══════════════════════════════════════════════════════════════════════════════
+drawSessionBox(show, startBar, sessionHigh, sessionLow, endBar, bColor) =>
+    if show and not na(sessionHigh) and not na(sessionLow) and not na(startBar)
+        box.new(left=startBar, top=sessionHigh, right=endBar, bottom=sessionLow,
+          bgcolor=bColor,
+          border_color=showBoxBorder ? color.new(bColor, 0) : color.new(bColor, 100),
+          border_width=boxBorderWidth)
+
+drawSessionLabel(show, startBar, sessionHigh, sessionLow, hColor, lColor, lbl) =>
+    if show and not na(sessionHigh) and not na(sessionLow) and not na(startBar)
+        // High label — top left corner, shows name + price on separate lines
+        label.new(startBar, sessionHigh, lbl + " H\n" + str.tostring(sessionHigh, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_lower_right,
+          color=color.new(hColor, 20), textcolor=color.white, size=size.tiny)
+        // Low label — bottom right corner, shows name + price on separate lines
+        label.new(bar_index, sessionLow, lbl + " L\n" + str.tostring(sessionLow, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_upper_left,
+          color=color.new(lColor, 20), textcolor=color.white, size=size.tiny)
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// DRAW ON SESSION END
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// Asia — when London starts
+if isLondonStart
+    drawSessionBox(showAsiaBox, asiaStartBar, asiaHigh, asiaLow, bar_index, asiaBoxColor)
+
+// London — when Pre-Market starts
+if isPreMktStart
+    drawSessionBox(showLondonBox, lonStartBar, lonHigh, lonLow, bar_index, lonBoxColor)
+    if showLondonSweep and not na(asiaHigh) and not na(asiaLow)
+        if lonHigh > asiaHigh
+            label.new(bar_index, lonHigh, "⚡ London swept Asia High",
+              xloc=xloc.bar_index, style=label.style_label_down,
+              color=color.new(#FF1744, 20), textcolor=color.white, size=size.small)
+        if lonLow < asiaLow
+            label.new(bar_index, lonLow, "⚡ London swept Asia Low",
+              xloc=xloc.bar_index, style=label.style_label_up,
+              color=color.new(#00E5FF, 20), textcolor=color.white, size=size.small)
+
+// Pre-Market — when NY Open starts
+if isNYOStart
+    drawSessionBox(showPMBox, pmStartBar, pmHigh, pmLow, bar_index, pmBoxColor)
+
+    // Globex Trap
+    if showGlobexTrap and not na(pdHigh) and not na(pdLow) and not na(globHigh) and not na(globLow)
+        bool sweptHigh = globHigh > pdHigh
+        bool sweptLow  = globLow  < pdLow
+        if sweptHigh and showTrapLabel
+            label.new(bar_index, globHigh,
+              "🪤 BEAR TRAP  GH:" + str.tostring(globHigh, "#.##") + "  PDH:" + str.tostring(pdHigh, "#.##"),
+              xloc=xloc.bar_index, style=label.style_label_down,
+              color=color.new(trapBearColor, 10), textcolor=color.white, size=size.small)
+        if sweptLow and showTrapLabel
+            label.new(bar_index, globLow,
+              "🪤 BULL TRAP  GL:" + str.tostring(globLow, "#.##") + "  PDL:" + str.tostring(pdLow, "#.##"),
+              xloc=xloc.bar_index, style=label.style_label_up,
+              color=color.new(trapBullColor, 10), textcolor=color.white, size=size.small)
+        if sweptHigh and sweptLow
+            label.new(bar_index, math.avg(globHigh, globLow),
+              "⚠️ DOUBLE TRAP — swept both PDH + PDL",
+              xloc=xloc.bar_index, style=label.style_label_left,
+              color=color.new(#FF9800, 10), textcolor=color.white, size=size.small)
+
+    // Globex range box
+    if showGlobexRange and not na(globHigh) and not na(globLow) and not na(globStartBar)
+        box.new(left=globStartBar, top=globHigh, right=bar_index, bottom=globLow,
+          bgcolor=globexBoxColor,
+          border_color=showBoxBorder ? color.new(#546E7A, 0) : color.new(#546E7A, 100),
+          border_width=boxBorderWidth)
+
+    // Globex H/L labels only
+    if showGlobexHL and not na(globHigh) and not na(globLow)
+        label.new(bar_index, globHigh, "Glob H\n" + str.tostring(globHigh, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_lower_right,
+          color=color.new(#546E7A, 30), textcolor=color.white, size=size.tiny)
+        label.new(bar_index, globLow, "Glob L\n" + str.tostring(globLow, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_upper_left,
+          color=color.new(#546E7A, 30), textcolor=color.white, size=size.tiny)
+
+// NY Open — when Lunch starts
+if isNYLStart
+    drawSessionBox(showNYOpenBox, nyoStartBar, nyoHigh, nyoLow, bar_index, nyoBoxColor)
+
+// NY Lunch — when Afternoon starts
+if isNYAStart
+    drawSessionBox(showNYLunch, nylStartBar, nylHigh, nylLow, bar_index, color.new(#BDBDBD, 88))
+
+// NY Afternoon — when After Hours starts
+if isAHStart
+    drawSessionBox(showNYAftBox, nyaStartBar, nyaHigh, nyaLow, bar_index, nyaBoxColor)
+
+// After Hours + PDH/PDL — when new Globex starts
+if isGlobexStart
+    drawSessionBox(showAH, ahStartBar, ahHigh, ahLow, bar_index, color.new(#EF9A9A, 80))
+    if showPriorDay and not na(pdHigh) and not na(pdLow)
+        label.new(bar_index, pdHigh, "PDH\n" + str.tostring(pdHigh, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_lower_right,
+          color=color.new(pdHighColor, 20), textcolor=color.white, size=size.tiny)
+        label.new(bar_index, pdLow, "PDL\n" + str.tostring(pdLow, "#.##"),
+          xloc=xloc.bar_index, style=label.style_label_upper_left,
+          color=color.new(pdLowColor, 20), textcolor=color.white, size=size.tiny)
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// BACKGROUND SHADING
+// ═══════════════════════════════════════════════════════════════════════════════
+bgcolor(showSessionBg and inAsia        ? bgAsiaColor    : na, title="Asia BG")
+bgcolor(showSessionBg and inLondon      ? bgLondonColor  : na, title="London BG")
+bgcolor(showSessionBg and inPreMkt      ? bgPreMktColor  : na, title="Pre-Market BG")
+bgcolor(showSessionBg and inNYOpen      ? bgNYOpenColor  : na, title="NY Open BG")
+bgcolor(showSessionBg and inNYLunch     ? bgNYLunchColor : na, title="Lunch BG")
+bgcolor(showSessionBg and inNYAft       ? bgNYAftColor   : na, title="NY Afternoon BG")
+bgcolor(showSessionBg and inAH          ? bgAHColor      : na, title="After Hours BG")
